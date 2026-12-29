@@ -74,7 +74,7 @@
 再生成:
 
 ```sh
-LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/build_hyakunin_dataset.py
+LIBKURAJI_INTEGRATION=1 uv run python scripts/build_hyakunin_dataset.py
 ```
 
 ## 学習と評価の分け方
@@ -126,7 +126,7 @@ epoch 100 では s=16 の完全一致率が 0.92 と s=12（0.97）より低く�
 ## 学習前の候補数測定
 
 詳細表は [docs/hyakunin_prefix_table.md](hyakunin_prefix_table.md)、集計JSONは `results/hyakunin_prefix_summary.json`。
-再実行: `LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/measure_hyakunin_prefix.py`
+再実行: `LIBKURAJI_INTEGRATION=1 uv run python scripts/measure_hyakunin_prefix.py`
 
 実測の要点（100首）:
 
@@ -160,7 +160,7 @@ epoch 100 では s=16 の完全一致率が 0.92 と s=12（0.97）より低く�
 ## 評価
 
 詳細表は [docs/hyakunin_eval_table.md](hyakunin_eval_table.md)、集計JSONは `results/hyakunin_eval_summary.json`。
-再実行: `LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/evaluate_hyakunin.py`
+再実行: `LIBKURAJI_INTEGRATION=1 uv run python scripts/evaluate_hyakunin.py`
 
 評価指標（開始遅延ごと、100首すべて、自己回帰生成、最大64tick）:
 
@@ -185,9 +185,9 @@ epoch 100 では s=16 の完全一致率が 0.92 と s=12（0.97）より低く�
 
 ```sh
 # ベースライン（学習なし）
-LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/hyakunin_demo.py --delay 2 --predictor baseline --poem 1
+LIBKURAJI_INTEGRATION=1 uv run python scripts/hyakunin_demo.py --delay 2 --predictor baseline --poem 1
 # 学習済みモデル
-LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/hyakunin_demo.py --delay 2 --predictor model --poem 1
+LIBKURAJI_INTEGRATION=1 uv run python scripts/hyakunin_demo.py --delay 2 --predictor model --poem 1
 ```
 
 対話モードでは、上の句を歌番号（`1`）、漢字仮名交じり（`秋の田の かりほの庵の 苫をあらみ`）、読み（`アキノタノ カリオノイオノ トマヲアラミ`、ひらがなも可）のいずれかで指定します。
@@ -202,10 +202,10 @@ LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/hyakunin_demo.py --delay 2 --pr
 `src/hello_dsm/tui.py` に場面7を追加しました。既存の場面1〜6の番号と動作は変えていません。
 
 ```sh
-LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/tui.py --plain --scene 7 --delay 2 --predictor baseline
-LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/tui.py --plain --scene 7 --delay 2 --predictor model
-LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/tui.py --plain --scene 7 --delay 2 --predictor model --text "衣干すてふ 天の香具山"
-.venv/bin/python scripts/tui.py --selftest
+LIBKURAJI_INTEGRATION=1 uv run python scripts/tui.py --plain --scene 7 --delay 2 --predictor baseline
+LIBKURAJI_INTEGRATION=1 uv run python scripts/tui.py --plain --scene 7 --delay 2 --predictor model
+LIBKURAJI_INTEGRATION=1 uv run python scripts/tui.py --plain --scene 7 --delay 2 --predictor model --text "衣干すてふ 天の香具山"
+uv run python scripts/tui.py --selftest
 ```
 
 - `--predictor baseline`: 接頭辞参照ベースライン
@@ -220,17 +220,17 @@ LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/tui.py --plain --scene 7 --dela
 ```sh
 export LIBKURAJI_INTEGRATION=1
 
-.venv/bin/python scripts/build_hyakunin_dataset.py
-.venv/bin/python scripts/measure_hyakunin_prefix.py
+uv run python scripts/build_hyakunin_dataset.py
+uv run python scripts/measure_hyakunin_prefix.py
 for s in 0 1 2 4 8 12 16; do
-  .venv/bin/python scripts/train.py --delay $s --delay-prefix start \
+  uv run python scripts/train.py --delay $s --delay-prefix start \
     --data-dir data/hyakunin --out-dir checkpoints_hyakunin \
     --epochs 200 --batch-size 32 --seed 20261229
 done
-.venv/bin/python scripts/evaluate_hyakunin.py
-.venv/bin/python scripts/hyakunin_demo.py --delay 2 --predictor model --poem 1
-.venv/bin/python scripts/tui.py --plain --scene 7 --delay 2 --predictor model
-.venv/bin/python -m pytest -q
+uv run python scripts/evaluate_hyakunin.py
+uv run python scripts/hyakunin_demo.py --delay 2 --predictor model --poem 1
+uv run python scripts/tui.py --plain --scene 7 --delay 2 --predictor model
+uv run python -m pytest -q
 ```
 
 CPUで学習する場合は `--device cpu` を付けてください。

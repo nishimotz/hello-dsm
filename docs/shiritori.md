@@ -84,7 +84,7 @@ d=0 は「入力語の最終セルが届いた tick に、返答の1文字目を
 対話デモは、1ターンを「入力語 → モデルの返答語」、その返答語を次のターンの入力にして連鎖します。
 
 ```console
-$ LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/shiritori_demo.py --delay 2
+$ LIBKURAJI_INTEGRATION=1 uv run python scripts/shiritori_demo.py --delay 2
 しりとり対話デモ（学習済みDSM、checkpoints_shiritori/delay_2、遅延 d=2）
 語を入力（最初の語 のしりとり）> りんご
   セル列: ⠓⠴⠐⠪

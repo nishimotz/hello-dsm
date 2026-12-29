@@ -75,7 +75,7 @@
 
 ```console
 $ cd hello-dsm
-$ .venv/bin/python scripts/demo.py --task reverse --cells "⠄⠕⠳⠄ ⠟⠴⠐⠳⠔ ⠜⠷⠵⠹⠲" --delay 1
+$ uv run python scripts/demo.py --task reverse --cells "⠄⠕⠳⠄ ⠟⠴⠐⠳⠔ ⠜⠷⠵⠹⠲" --delay 1
 # cells  : ⠄⠕⠳⠄ ⠟⠴⠐⠳⠔ ⠜⠷⠵⠹⠲
 # decoded: ワタシワ テンジヲ ヨミマス。
 ```
@@ -83,14 +83,14 @@ $ .venv/bin/python scripts/demo.py --task reverse --cells "⠄⠕⠳⠄ ⠟⠴�
 長いサンプルも同様:
 
 ```console
-$ .venv/bin/python scripts/demo.py --task reverse --cells "⠐⠡⠩⠻⠃⠄ ⠭⠬⠰ ⠵⠗⠎ ⠈⠝⠒⠳⠴⠐⠟ ⠥⠅⠔ ⠅⠐⠡⠿⠕⠲" --delay 1
+$ uv run python scripts/demo.py --task reverse --cells "⠐⠡⠩⠻⠃⠄ ⠭⠬⠰ ⠵⠗⠎ ⠈⠝⠒⠳⠴⠐⠟ ⠥⠅⠔ ⠅⠐⠡⠿⠕⠲" --delay 1
 # decoded: ガクセイワ フユ、マチノ チューシンデ ハナヲ ナガメタ。
 ```
 
 ### 原文からセル列と読みを作る
 
 ```console
-$ .venv/bin/python scripts/demo.py "東京タワーは高い。" --task reverse --delay 1 --predictor reference
+$ uv run python scripts/demo.py "東京タワーは高い。" --task reverse --delay 1 --predictor reference
 # reading: トーキョー タワーワ タカイ。
 # cells  : ⠞⠒⠈⠪⠒ ⠕⠄⠒⠄ ⠕⠡⠃⠲
 ...
@@ -134,7 +134,7 @@ print(inpos)     # [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
 ## 7. 1tickずつの表示
 
 ```console
-$ .venv/bin/python scripts/demo.py "私は点字を読みます。" --task reverse --delay 1 --predictor model
+$ uv run python scripts/demo.py "私は点字を読みます。" --task reverse --delay 1 --predictor model
 # reading: ワタシワ テンジヲ ヨミマス。
 # cells  : ⠄⠕⠳⠄ ⠟⠴⠐⠳⠔ ⠜⠷⠵⠹⠲
 t=00 in=⠄ out= diff=
@@ -181,7 +181,7 @@ generated: ワタシワ テンジヲ ヨミマス。
 ### 起動と操作
 
 ```console
-$ .venv/bin/python scripts/interactive_demo.py --delay 2
+$ uv run python scripts/interactive_demo.py --delay 2
 6点入力→漢字仮名交じり文 対話デモ（学習済み逆点訳DSM）
   Enterを押すと、そこまでのセルで確定できる文字列を表示します。
   'end' で文末(EOS)として最終形を表示します。
@@ -275,9 +275,9 @@ $ .venv/bin/python scripts/interactive_demo.py --delay 2
 
 ```console
 # 漢字仮名交じり文版（出力語彙853）
-$ .venv/bin/python scripts/interactive_demo.py --mode kanji --delay 2
+$ uv run python scripts/interactive_demo.py --mode kanji --delay 2
 # 読み（カタカナ）版（出力語彙94）
-$ .venv/bin/python scripts/interactive_demo.py --mode kana --delay 1
+$ uv run python scripts/interactive_demo.py --mode kana --delay 1
 ```
 
 対話デモの中でも切り替えられます:
@@ -313,7 +313,7 @@ $ .venv/bin/python scripts/interactive_demo.py --mode kana --delay 1
 ### コピペで試す（パイプ入力）
 
 ```console
-$ printf '⠞⠒⠈⠪⠒\n ⠕⠄⠒⠄\n ⠕⠡⠃⠲\nend\nquit\n' | .venv/bin/python scripts/interactive_demo.py --delay 2
+$ printf '⠞⠒⠈⠪⠒\n ⠕⠄⠒⠄\n ⠕⠡⠃⠲\nend\nquit\n' | uv run python scripts/interactive_demo.py --delay 2
 セル: ⠞⠒⠈⠪⠒
 途中: 東
 セル: ⠞⠒⠈⠪⠒ ⠕⠄⠒⠄
@@ -330,7 +330,7 @@ $ printf '⠞⠒⠈⠪⠒\n ⠕⠄⠒⠄\n ⠕⠡⠃⠲\nend\nquit\n' | .venv/bi
 ## 11. 位置対応表（inpos / outpos）を1コマンドで見る
 
 ```console
-$ .venv/bin/python scripts/show_positions.py "私は点字を読みます。"
+$ uv run python scripts/show_positions.py "私は点字を読みます。"
 原文 (10文字): 私は点字を読みます。
 cells (16セル): ⠄⠕⠳⠄ ⠟⠴⠐⠳⠔ ⠜⠷⠵⠹⠲
 inpos (セル16個): [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 7, 8, 9]
@@ -347,7 +347,7 @@ outpos (文字10個): [0, 3, 5, 7, 9, 11, 12, 13, 14, 15]
 ### 対話デモ
 
 ```console
-$ LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/shiritori_demo.py --delay 2
+$ LIBKURAJI_INTEGRATION=1 uv run python scripts/shiritori_demo.py --delay 2
 しりとり対話デモ（学習済みDSM、checkpoints_shiritori/delay_2、遅延 d=2）
 語を入力（最初の語 のしりとり）> りんご
   セル列: ⠓⠴⠐⠪
@@ -378,7 +378,7 @@ $ LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/shiritori_demo.py --delay 2
 ### 1語を1tickずつ（TUI場面6）
 
 ```console
-$ LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/tui.py --plain --scene 6 --predictor baseline --delay 2 --text リンゴ
+$ LIBKURAJI_INTEGRATION=1 uv run python scripts/tui.py --plain --scene 6 --predictor baseline --delay 2 --text リンゴ
 場面6 しりとり対話（点字の語→しりとりの返答）
 6点入力: 語の点字セル列（1セル/tick）、最後にEOS。出力: しりとりの返答語（1文字/tick）。
 入力語: リンゴ / セル列: ⠓⠴⠐⠪

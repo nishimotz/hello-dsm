@@ -14,8 +14,7 @@
 インストール手順（この環境で実施した手順）:
 
 ```console
-python3 -m venv .venv
-uv pip install --python .venv/bin/python 'libkuraji[integration]'
+uv sync
 export LIBKURAJI_INTEGRATION=1
 ```
 

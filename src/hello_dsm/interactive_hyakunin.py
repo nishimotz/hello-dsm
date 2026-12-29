@@ -112,10 +112,10 @@ def build_trace(
         if not (ckpt / "config.json").exists():
             raise FileNotFoundError(
                 f"チェックポイントがありません: {ckpt}\n"
-                "  学習: .venv/bin/python scripts/train.py --delay "
+                "  学習: uv run python scripts/train.py --delay "
                 f"{start_delay} --delay-prefix start --data-dir data/hyakunin "
                 "--out-dir checkpoints_hyakunin --epochs 200 --seed 20261229\n"
-                "  データ: LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/build_hyakunin_dataset.py"
+                "  データ: LIBKURAJI_INTEGRATION=1 uv run python scripts/build_hyakunin_dataset.py"
             )
         from .checkpoint import load_checkpoint
 

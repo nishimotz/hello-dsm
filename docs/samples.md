@@ -404,5 +404,5 @@ $ LIBKURAJI_INTEGRATION=1 .venv/bin/python scripts/tui.py --plain --scene 6 --pr
 | 8 | 0.8400 | 0.0400 | 0.360 |
 
 - 正準一致率は低いが、モデルは語彙の別の候補（例: ゴマではなくゴール）を選ぶことが多く、しりとりとして有効な返答なら成功。
-- d=0 は0.40と低い。入力語の最終セルが届く前に返答を始めるため、末尾モーラが決まらない。
+- d=0 は0.40と低い。入力語の最終セルと同じtickが返答の1文字目の最早のtickなので、EOSを見る前に返答を始める。75語中45語が無効な返答になった。
 - 詳細は `docs/shiritori.md` と `docs/shiritori_eval_table.md`。

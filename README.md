@@ -30,6 +30,7 @@
 遅延を0、1、2、4、8と変えて測りました。逆点訳と点訳はtest split 1072文、しりとりはtestの75語です。逆点訳と点訳の指標は完了率（出力が正解と完全に一致した文の割合）、しりとりの指標は有効返答率（語彙にあり、入力語の末尾の音で始まる返答の割合）です。
 
 - 逆点訳（読み）では、遅延1セルの完了率が0.960で最も高かった。
+- 逆点訳（読み）で遅延8の完了率が下がる原因をPAD損失の扱いで切り分ける比較実験をしました。PAD損失の条件を3つ（現行のすべて含める / バッチ末尾PADだけ外す / すべてのPADを外す）変えて遅延0、1、2、4、8を学習し直しましたが、遅延8は回復しませんでした（test split 1072文、条件Aが0.819、Bが0.799、Cは0.000で生成が崩壊）。PAD損失だけでは遅延8の低下を説明できません。詳細は[docs/pad_loss_ablation.md](docs/pad_loss_ablation.md)。
 - 逆点訳（漢字仮名交じり文）では、遅延2セルの完了率が0.931、遅延1セルでも0.929だった。
 - しりとりでは、遅延0の有効返答率が0.400、遅延2〜4では0.933〜0.947だった。遅延0は入力語の最終セルと同じtickが返答の1文字目の最早のtickなので、入力語の終わりを示すEOSを見る前に返答を始める。75語中45語が「インド→ール」のような無効な返答になった。
 - 点訳では、この規模とコーパスでは学習済みモデルがlibkurajiの部分変換ベースラインに勝てなかった。
@@ -43,6 +44,7 @@
 - [しりとりの評価](docs/shiritori_eval_table.md)
 - [百人一首の評価](docs/hyakunin_eval_table.md)
 - [百人一首の候補数測定（学習前）](docs/hyakunin_prefix_table.md)
+- [逆点訳のPAD損失比較実験](docs/pad_loss_ablation.md)
 
 ## まず試す
 
@@ -164,6 +166,11 @@ done
 .venv/bin/python scripts/hyakunin_demo.py --delay 2 --predictor baseline --poem 1
 .venv/bin/python scripts/hyakunin_demo.py --delay 2 --predictor model --poem 1
 
+# 8b. 逆点訳のPAD損失比較実験（docs/pad_loss_ablation.md）
+.venv/bin/python scripts/measure_pad_loss_counts.py
+.venv/bin/python scripts/run_pad_loss_ablation.py --device mps
+.venv/bin/python scripts/report_pad_loss_ablation.py
+
 # 9. テスト
 .venv/bin/python -m pytest -q
 ```
@@ -182,6 +189,7 @@ done
 - [docs/libkuraji_diagnosis.md](docs/libkuraji_diagnosis.md): libkurajiの位置対応表を実測した記録。
 - [docs/baseline_table.md](docs/baseline_table.md): 学習前の部分変換と遅延・書き換えの測定。
 - [docs/training_log.md](docs/training_log.md): 学習条件と記録。
+- [docs/pad_loss_ablation.md](docs/pad_loss_ablation.md): 逆点訳のPAD損失比較実験のPAD数集計、3条件の定義、結果表、読み方。
 
 ## 実装の範囲
 
@@ -193,6 +201,7 @@ done
 - 小さいDSM Transformerの学習、チェックポイント保存と再読み込み
 - 点訳、逆点訳、しりとり、百人一首の評価
 - 百人一首の候補数測定（学習前）と、開始遅延ごとの評価
+- 逆点訳のPAD損失比較実験（`scripts/train.py --pad-loss all|batch-only-ignore|ignore`、結果は[docs/pad_loss_ablation.md](docs/pad_loss_ablation.md)）
 - CLIデモ、対話デモ、TUI場面1〜7
 
 未着手・骨格です。
@@ -221,12 +230,14 @@ done
 - 百人一首は100首の閉じた世界の想起であり、汎化評価ではありません。数字はすべて同じ100首で学習・評価した値です。
 - 百人一首の下の句の漢字表記と読みは採用したデータ出典に依存します。読みは発音どおりの現代仮名（カタカナ）で、歴史的仮名遣いや競技かるたの読みではありません。
 - モデルは生成済みトークンを書き換えません。書き換え回数が0なのは構造上の性質です。
+- 逆点訳（読み）のPAD損失比較実験では、遅延が大きいほど完了率が下がる理由はPAD損失の扱いだけでは説明できませんでした（[docs/pad_loss_ablation.md](docs/pad_loss_ablation.md)）。条件C（すべてのPADを損失から外す）はPADを生成しなくなり、完了率がほぼ0に崩壊しました。
 
 ## 未確認点
 
 - GPU/Colabでの学習時間と、CPUのみでの学習時間は未計測です。実測はMPS（Apple M1 Max）のみ。
 - 百人一首の学習は開始遅延ごとに乱数種1つで1回だけ回しています。種を変えたばらつきは未確認です。
 - 点訳で学習済みモデルがベースラインに負けた要因（モデル容量・学習量・コーパスのテンプレート性）の切り分けは未確認です。
+- 逆点訳（読み）で遅延が大きいほど完了率が下がる原因は未確認です。PAD損失の扱いは原因の候補から外れる方向の結果で、次の候補は位置のずれ、注意の距離、固定epoch、学習率、モデル容量です。
 - 書き換え量はモデルでは構造上0で、libkuraji部分変換ベースラインの書き換え量と意味が揃っていません。
 - 点訳のtest splitでは、学習データ（train+valid）の文字語彙にない文字が17文（1.6%）に22種・24回（全文字18,287字の0.13%）含まれます。単一のUNKトークンとして扱い、文字種の違いは区別しません。
 - 1遅延あたりのチェックポイントは約19MB（5遅延で約95MB）。モデル重みを公開リポジトリに含めるか、別配布にするか、その場合のライセンスは未確認です。

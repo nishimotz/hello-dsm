@@ -48,6 +48,7 @@ def make_batches(examples, batch_size, pad_in, pad_out, shuffle=True, seed=0):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--delay", type=int, required=True)
+    ap.add_argument("--delay-prefix", default="delay", help="dataset subdir prefix: delay_{d} or start_{s}")
     ap.add_argument("--data-dir", type=Path, default=ROOT / "data")
     ap.add_argument("--out-dir", type=Path, default=ROOT / "checkpoints")
     ap.add_argument("--epochs", type=int, default=30)
@@ -64,7 +65,7 @@ def main() -> None:
 
     torch.manual_seed(args.seed)
     device = args.device or ("mps" if torch.backends.mps.is_available() else "cpu")
-    delay_dir = args.data_dir / f"delay_{args.delay}"
+    delay_dir = args.data_dir / f"{args.delay_prefix}_{args.delay}"
     vocab = json.loads((args.data_dir / "vocab.json").read_text(encoding="utf-8"))
     train_ex = load_examples(delay_dir / "train.json")
     valid_ex = load_examples(delay_dir / "valid.json")
@@ -139,11 +140,12 @@ def main() -> None:
         model.load_state_dict(best_state)
     elapsed = time.time() - t0
 
-    ckpt = args.out_dir / f"delay_{args.delay}"
+    ckpt = args.out_dir / f"{args.delay_prefix}_{args.delay}"
     ckpt.mkdir(parents=True, exist_ok=True)
     torch.save({k: v.detach().cpu() for k, v in model.state_dict().items()}, ckpt / "model.pt")
     config = {
         "delay": args.delay,
+        "delay_prefix": args.delay_prefix,
         "input_vocab_size": len(vocab["input"]),
         "output_vocab_size": len(vocab["output"]),
         "d_model": args.d_model,
@@ -162,6 +164,7 @@ def main() -> None:
     (ckpt / "history.json").write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
     log = {
         "delay": args.delay,
+        "delay_prefix": args.delay_prefix,
         "device": device,
         "torch": torch.__version__,
         "platform": sys.platform,

@@ -1,8 +1,10 @@
-"""Teaching TUI: scenes 1-6, with --plain and --selftest.
+"""Teaching TUI: scenes 1-7, with --plain and --selftest.
 
 Scenes 1-3 are compact teaching scenes that work without third-party TUI
 libraries. Scene 4 is "点字変換（遅延と書き換え）", scene 5 is reverse
-(braille -> reading/kanji text), scene 6 is shiritori dialogue.
+(braille -> reading/kanji text), scene 6 is shiritori dialogue, scene 7 is
+Hyakunin Isshu (upper-line braille cells -> lower line in kanji-kana text,
+start delay = tick of the first lower-line character).
 The predictor kind (baseline libkuraji partial conversion / trained DSM model)
 is always shown in the scene 4 header and notes.
 """
@@ -24,11 +26,13 @@ SCENES = [
     ("4", "点字変換（遅延と書き換え）"),
     ("5", "逆点訳（6点入力→読み／漢字仮名交じり文）"),
     ("6", "しりとり対話（点字の語→しりとりの返答）"),
+    ("7", "百人一首（上の句の点字セル列→下の句）"),
 ]
 
 DEFAULT_SCENE4_TEXT = "私は点字を読みます。"
 DEFAULT_SCENE5_TEXT = "東京タワーは高い。"
 DEFAULT_SCENE6_TEXT = "リンゴ"
+DEFAULT_SCENE7_TEXT = "秋の田の かりほの庵の 苫をあらみ"
 
 
 def scene1_lines(text: str) -> list[str]:
@@ -270,6 +274,42 @@ def scene6_lines(word: str, delay: int, predictor: str, checkpoint: Path | None 
     return lines
 
 
+
+def scene7_lines(text: str, start_delay: int, predictor: str, checkpoint: Path | None = None) -> list[str]:
+    from .interactive_hyakunin import build_trace, format_trace, resolve_poem
+    from .hyakunin import START_DELAYS
+
+    if start_delay not in START_DELAYS:
+        return [
+            f"場面7 {SCENES[6][1]}",
+            f"開始遅延は {START_DELAYS} のいずれか（指定: {start_delay}）",
+        ]
+    try:
+        record = resolve_poem(text)
+    except ValueError as exc:
+        return [f"場面7 {SCENES[6][1]}", f"上の句を特定できません: {exc}"]
+    lines = [f"場面7 {SCENES[6][1]}"]
+    try:
+        trace = build_trace(
+            record, start_delay, predictor, checkpoint=checkpoint
+        )
+    except FileNotFoundError as exc:
+        lines.append(f"予測器: 学習済み百人一首DSM（チェックポイント未作成: {checkpoint_for_message(start_delay)}）")
+        lines.append(str(exc))
+        return lines
+    lines.extend(format_trace(trace))
+    if predictor == "model":
+        lines.append("注: 予測器の中身は学習済みDSM（百人一首の閉じた世界の想起）。既存LLMのLoRAではない。")
+    else:
+        lines.append("注: 予測器の中身は接頭辞参照ベースライン（学習なし。複数候補は歌番号最小）。")
+    lines.append("注: 100首すべてが学習対象かつ評価対象。未知データへの汎化を測る場面ではない。")
+    return lines
+
+
+def checkpoint_for_message(start_delay: int) -> Path:
+    return Path(__file__).resolve().parents[2] / "checkpoints_hyakunin" / f"start_{start_delay}"
+
+
 def render_scene(index: int, text: str, delay: int, predictor: str, checkpoint: Path | None, mode: str = "kana") -> list[str]:
     if index == 1:
         return scene1_lines(text)
@@ -281,6 +321,8 @@ def render_scene(index: int, text: str, delay: int, predictor: str, checkpoint: 
         return scene4_lines(text, delay, predictor, checkpoint)
     if index == 6:
         return scene6_lines(text, delay, predictor, checkpoint)
+    if index == 7:
+        return scene7_lines(text, delay, predictor, checkpoint)
     return scene5_lines(text, delay, predictor, checkpoint, mode=mode)
 
 
@@ -291,8 +333,8 @@ def run_selftest() -> int:
         if not cond:
             failures.append(name)
 
-    for i in range(1, 7):
-        text = DEFAULT_SCENE6_TEXT if i == 6 else (DEFAULT_SCENE5_TEXT if i == 5 else DEFAULT_SCENE4_TEXT)
+    for i in range(1, 8):
+        text = scene_default_text(i)
         lines = render_scene(i, text, 2, "baseline", None)
         check(bool(lines), f"scene{i} produces output")
         check(len(lines) > 1, f"scene{i} has body")
@@ -320,9 +362,14 @@ def run_selftest() -> int:
     check("場面6" in s6 and "しりとり" in s6, "scene6 title")
     check("学習なし" in s6, "scene6 labels reference predictor")
     check("語彙の正準返答" in s6, "scene6 shows lexicon canonical reply")
+    s7 = "\n".join(scene7_lines(DEFAULT_SCENE7_TEXT, 2, "baseline", None))
+    check("場面7" in s7 and "百人一首" in s7, "scene7 title")
+    check("学習なし" in s7, "scene7 labels baseline predictor")
+    check("決まり字" in s7 and "候補" in s7, "scene7 shows candidates and kimariji tick")
+    check("1首に絞れた" in s7, "scene7 marks the tick where candidates collapse to one")
     # all scenes should be plain text lines (no escape sequences)
-    for i in range(1, 7):
-        text = DEFAULT_SCENE6_TEXT if i == 6 else (DEFAULT_SCENE5_TEXT if i == 5 else DEFAULT_SCENE4_TEXT)
+    for i in range(1, 8):
+        text = scene_default_text(i)
         joined = "\n".join(render_scene(i, text, 2, "baseline", None))
         check("\x1b" not in joined, f"scene{i} has no ANSI escapes in plain mode")
     if failures:
@@ -330,13 +377,21 @@ def run_selftest() -> int:
         for f in failures:
             print(" -", f)
         return 1
-    print("SELFTEST OK (scenes 1-6, plain, reference/model predictors)")
+    print("SELFTEST OK (scenes 1-7, plain, reference/model predictors)")
     return 0
+
+
+def scene_default_text(index: int) -> str:
+    return {
+        5: DEFAULT_SCENE5_TEXT,
+        6: DEFAULT_SCENE6_TEXT,
+        7: DEFAULT_SCENE7_TEXT,
+    }.get(index, DEFAULT_SCENE4_TEXT)
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="hello-dsm teaching TUI")
-    ap.add_argument("--scene", type=int, choices=[1, 2, 3, 4, 5, 6], default=4)
+    ap.add_argument("--scene", type=int, choices=[1, 2, 3, 4, 5, 6, 7], default=4)
     ap.add_argument("--text", default=None)
     ap.add_argument("--delay", type=int, default=2)
     ap.add_argument("--predictor", choices=["baseline", "model"], default="baseline")
@@ -349,10 +404,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.selftest:
         return run_selftest()
     if args.text is None:
-        args.text = (
-            DEFAULT_SCENE6_TEXT if args.scene == 6
-            else (DEFAULT_SCENE5_TEXT if args.scene == 5 else DEFAULT_SCENE4_TEXT)
-        )
+        args.text = scene_default_text(args.scene)
 
     lines = render_scene(args.scene, args.text, args.delay, args.predictor, args.checkpoint, mode=args.mode)
     if args.plain:
@@ -369,12 +421,14 @@ def main(argv: list[str] | None = None) -> int:
                 cmd = input("\n[Enter]=再表示 / 数字=場面切替 / q=終了 > ").strip()
                 if cmd in ("q", "quit", "exit"):
                     break
-                if cmd in ("1", "2", "3", "4", "5", "6"):
+                if cmd in ("1", "2", "3", "4", "5", "6", "7"):
                     args.scene = int(cmd)
                     if args.text == DEFAULT_SCENE4_TEXT and args.scene == 5:
                         args.text = DEFAULT_SCENE5_TEXT
                     elif args.text == DEFAULT_SCENE5_TEXT and args.scene == 6:
                         args.text = DEFAULT_SCENE6_TEXT
+                    elif args.text == DEFAULT_SCENE6_TEXT and args.scene == 7:
+                        args.text = DEFAULT_SCENE7_TEXT
                     lines = render_scene(args.scene, args.text, args.delay, args.predictor, args.checkpoint, mode=args.mode)
                     print(f"\nhello-dsm TUI 場面{args.scene}: {SCENES[args.scene - 1][1]}")
                 print("\n".join(lines))

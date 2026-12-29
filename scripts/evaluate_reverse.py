@@ -16,6 +16,7 @@ from collections import Counter  # noqa: E402
 
 from hello_dsm.checkpoint import load_checkpoint  # noqa: E402
 from hello_dsm.metrics import levenshtein  # noqa: E402
+from hello_dsm.reverse import output_stream_for_delay  # noqa: E402
 
 DELAYS = [0, 1, 2, 4, 8]
 
@@ -26,18 +27,39 @@ def _encode_inputs(records, vocab):
     return [[in_m.get(c, unk) for c in r["cells"]] + [vocab["eos_in"]] for r in records]
 
 
-def generate_batch_with_stats(model, records, vocab, max_new: int = 96, batch_size: int = 256):
+def generate_batch_with_stats(
+    model,
+    records,
+    vocab,
+    max_new: int = 96,
+    batch_size: int = 256,
+    delay: int | None = None,
+    force_pad_schedule: bool = False,
+):
     """Return per-record generation results with token statistics.
 
     Each result: final (PAD removed), display, n_tokens (tokens emitted before
     EOS, PAD included), n_pad, char_count, ended_with_eos.
+
+    With ``force_pad_schedule=True`` (diagnostic only: uses the gold output
+    schedule), ticks where the gold output stream has PAD are forced to PAD;
+    at ticks where the gold output has a character or EOS, the model picks the
+    best non-PAD token (re-selecting if the model's raw argmax was PAD).
     """
     pad_in = vocab["pad_in"]
     bos_out = vocab["bos_out"]
     pad_out = vocab["pad_out"]
+    epad_out = vocab["epad_out"]
     out_vocab = vocab["output"]
     device = next(model.parameters()).device
     enc = _encode_inputs(records, vocab)
+    target_streams = None
+    if force_pad_schedule:
+        if delay is None:
+            raise ValueError("force_pad_schedule requires delay")
+        target_streams = [
+            output_stream_for_delay(r, delay, max_ticks=max_new) for r in records
+        ]
     results = []
     model.eval()
     for start in range(0, len(records), batch_size):
@@ -52,15 +74,42 @@ def generate_batch_with_stats(model, records, vocab, max_new: int = 96, batch_si
         prev = torch.full((b, 1), bos_out, dtype=torch.long, device=device)
         generated: list[list[str]] = [[] for _ in range(b)]
         displays: list[list[str]] = [[] for _ in range(b)]
+        tick_tokens: list[list[str]] = [[] for _ in range(b)]
         finished = torch.zeros(b, dtype=torch.bool, device=device)
+        raw_pad_at_char_tick = [0] * b
+        forced_pad_ticks = [0] * b
+        forced_pad_matched = [0] * b
         for t in range(t_limit):
             with torch.no_grad():
                 logits = model(inp[:, : t + 1], prev)[:, -1, :]
-                nid = logits.argmax(dim=-1)
+                raw_nid = logits.argmax(dim=-1)
+                if force_pad_schedule:
+                    nid = raw_nid.clone()
+                    for i in range(b):
+                        target = target_streams[start + i][t]
+                        if finished[i].item():
+                            continue
+                        if target == "<PAD>":
+                            forced_pad_ticks[i] += 1
+                            if int(raw_nid[i].item()) == pad_out:
+                                forced_pad_matched[i] += 1
+                            nid[i] = pad_out
+                        else:
+                            if int(raw_nid[i].item()) in (pad_out, epad_out):
+                                raw_pad_at_char_tick[i] += 1
+                                masked = logits[i].clone()
+                                masked[pad_out] = float("-inf")
+                                masked[epad_out] = float("-inf")
+                                nid[i] = int(masked.argmax().item())
+                            else:
+                                nid[i] = raw_nid[i]
+                else:
+                    nid = raw_nid
             toks = [out_vocab[int(x)] for x in nid.tolist()]
             for i, tok in enumerate(toks):
                 if finished[i].item():
                     continue
+                tick_tokens[i].append(tok)
                 if tok == "<EOS>":
                     finished[i] = True
                     continue
@@ -74,10 +123,14 @@ def generate_batch_with_stats(model, records, vocab, max_new: int = 96, batch_si
             results.append({
                 "final": final,
                 "display": displays[i],
+                "tick_tokens": tick_tokens[i],
                 "n_tokens": len(generated[i]),
                 "n_pad": sum(1 for t in generated[i] if t == "<PAD>"),
                 "char_count": len(final),
                 "ended_with_eos": bool(finished[i].item()),
+                "raw_pad_at_char_tick": raw_pad_at_char_tick[i],
+                "forced_pad_ticks": forced_pad_ticks[i],
+                "forced_pad_matched": forced_pad_matched[i],
             })
     return results
 
@@ -88,8 +141,10 @@ def generate_batch(model, records, vocab, max_new: int = 96, batch_size: int = 2
     return [(r["final"], r["display"]) for r in results]
 
 
-def eval_all(model, records, vocab):
-    gens = generate_batch_with_stats(model, records, vocab)
+def eval_all(model, records, vocab, delay: int | None = None, force_pad_schedule: bool = False):
+    gens = generate_batch_with_stats(
+        model, records, vocab, delay=delay, force_pad_schedule=force_pad_schedule
+    )
     out = []
     for record, gen in zip(records, gens):
         final = gen["final"]
@@ -135,6 +190,9 @@ def eval_all(model, records, vocab):
             "extra_chars": extra,
             "has_missing": missing > 0,
             "has_extra": extra > 0,
+            "raw_pad_at_char_tick": gen["raw_pad_at_char_tick"],
+            "forced_pad_ticks": gen["forced_pad_ticks"],
+            "forced_pad_matched": gen["forced_pad_matched"],
         })
     return out
 
@@ -149,6 +207,11 @@ def main() -> None:
     ap.add_argument("--out-json", type=Path, default=ROOT / "results" / "reverse_eval_summary.json")
     ap.add_argument("--out-md", type=Path, default=ROOT / "docs" / "reverse_eval_table.md")
     ap.add_argument("--no-write", action="store_true", help="print summary only; do not write files")
+    ap.add_argument(
+        "--force-pad-schedule",
+        action="store_true",
+        help="diagnostic generation: force PAD at ticks where the gold output stream has PAD",
+    )
     args = ap.parse_args()
     delays = args.delay or DELAYS
 
@@ -162,7 +225,9 @@ def main() -> None:
             print(f"skip delay {d}: no checkpoint at {ckpt}")
             continue
         model, config, vocab = load_checkpoint(ckpt, device=args.device)
-        results = eval_all(model, records, vocab)
+        results = eval_all(
+            model, records, vocab, delay=d, force_pad_schedule=args.force_pad_schedule
+        )
         total = len(results)
         exact = sum(r["exact"] for r in results)
         lags = [r["confirm_lag"] for r in results if r["confirm_lag"] is not None]
@@ -186,6 +251,11 @@ def main() -> None:
             "longer_rate": sum(r["longer_than_target"] for r in results) / total,
             "sentences_with_missing": sum(r["has_missing"] for r in results),
             "sentences_with_extra": sum(r["has_extra"] for r in results),
+            "force_pad_schedule": bool(args.force_pad_schedule),
+            "raw_pad_at_char_tick_total": sum(r["raw_pad_at_char_tick"] for r in results),
+            "raw_pad_at_char_tick_rate": sum(1 for r in results if r["raw_pad_at_char_tick"] > 0) / total,
+            "forced_pad_ticks_total": sum(r["forced_pad_ticks"] for r in results),
+            "forced_pad_matched_total": sum(r["forced_pad_matched"] for r in results),
         }
         rows.append(row)
         print(f"delay {d}: completion {row['completion_rate']:.3f} edit {row['avg_edit_distance']:.2f} "

@@ -133,6 +133,16 @@ uv run python scripts/demo.py "東京タワーは高い。" --delay 1 --task rev
 
 CPUで学習する場合は、`scripts/train.py`に`--device cpu`を付けます。評価も`--device cpu`に変えてください。
 
+### Windowsで実行する場合の補足
+
+Windows 11、Python 3.13（uv導入）、torch 2.16.0+cpu、numpy 2.6.0、libkuraji 1.0.2で、学習前のコマンド、データ生成、1 epochの学習、評価、pytest 37件が動くことを確認しています。注意点は次の3つです。
+
+- **コンソールの文字化け・エラー**: 既定のcp932では点字セルを出力できず、`demo.py`や`show_positions.py`が`UnicodeEncodeError`で止まります。PowerShellで先に`$env:PYTHONUTF8 = "1"`を設定するか、`chcp 65001`でUTF-8にしてください。同じように環境変数の設定は`export`ではなく`$env:LIBKURAJI_INTEGRATION = "1"`と書きます。
+- **評価スクリプトの`--device`**: `evaluate_reverse.py`、`evaluate_reverse_kanji.py`、`evaluate_shiritori.py`、`evaluate_hyakunin.py`、`run_pad_loss_ablation.py`、`run_pad_forced_epoch_ablation.py`の既定は`mps`（macOS向け）で、Windowsでは`RuntimeError: Storage device not recognized: mps`になります。`--device cpu`を付けてください。下の全手順で`--device mps`を書いている箇所も`--device cpu`に読み替えます。
+- **`results/`ディレクトリ**: リポジトリには含まれない（`.gitignore`対象）ため、初回は`New-Item -ItemType Directory results`（macOS/Linuxは`mkdir results`）で作ってください。`diagnose_libkuraji.py`や`measure_baseline.py`が無いと`FileNotFoundError`になります。
+
+この環境（CPU 10スレッド）では学習が遅く、逆点訳の1 epochに約100秒かかります。READMEの全手順（15〜200 epoch × 遅延の数）をCPUで回すと数時間以上になるため、まずは`--delay 1`や少ないepochで試してください。
+
 ### 全手順（点訳・逆点訳・しりとり・百人一首）
 
 ```sh
